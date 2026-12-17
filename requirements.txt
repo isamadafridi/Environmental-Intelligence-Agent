@@ -1,0 +1,5 @@
+langchain>=1.0
+langchain-google-genai
+requests
+pytest
+python-dotenv
