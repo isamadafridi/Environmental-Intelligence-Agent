@@ -8,6 +8,7 @@ from langchain.agents import create_agent
 from langchain_core.tools import tool
 import os
 from dotenv import load_dotenv
+import math
 
 # Load environment variables from .env file
 load_dotenv()
@@ -243,6 +244,172 @@ def flood_risk(today: float, typical: float):
         "advice": advice
     }
 
+#----------------------------------------------------------------------------
+# this function fetches sunrise, sunset and golden-hour information for a given latitude and longitude using
+#----------------------------------------------------------------------------
+def fetch_sunrise_sunset(latitude: float, longitude: float):
+    """Fetch sunrise, sunset and golden-hour information."""
+
+    params = {
+        "lat": latitude,
+        "lng": longitude,
+        "date": "today"
+    }
+
+    response = requests.get(
+        SUNRISE_SUNSET_URL,
+        params=params,
+        timeout=TIMEOUT
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+
+    if not data or not data.get("sunrise") or not data.get("sunset"):
+        raise ValueError("Sunrise or sunset data unavailable.")
+
+    golden_hour = data.get("golden_hour", {})
+
+    return {
+        "date": data.get("date"),
+        "timezone": data.get("tzid"),
+        "sunrise": data.get("sunrise"),
+        "sunset": data.get("sunset"),
+        "morning_golden_hour": golden_hour.get("morning"),
+        "evening_golden_hour": golden_hour.get("evening")
+    }
+
+#----------------------------------------------------------------------------
+# this function fetches hourly cloud-cover forecast for a given latitude and longitude using the Open-Meteo Forecast API
+#----------------------------------------------------------------------------
+
+def fetch_cloud_cover(latitude: float, longitude: float):
+    """Fetch hourly cloud-cover forecast."""
+
+    params = {
+        "latitude": latitude,
+        "longitude": longitude,
+        "hourly": "cloud_cover",
+        "forecast_days": 2
+    }
+
+    response = requests.get(
+        FORECAST_URL,
+        params=params,
+        timeout=TIMEOUT
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+
+    hourly = data.get("hourly")
+
+    if not hourly or not hourly.get("time") or not hourly.get("cloud_cover"):
+        raise ValueError("Cloud-cover data unavailable.")
+
+    return {
+        "time": hourly.get("time"),
+        "cloud_cover": hourly.get("cloud_cover")
+    }
+
+#----------------------------------------------------------------------------
+# this function estimates photography conditions using cloud cover data
+#----------------------------------------------------------------------------
+
+def shoot_score(cloud_cover: float):
+    """Estimate photography conditions using cloud cover."""
+
+    if not 0 <= cloud_cover <= 100:
+        raise ValueError("Cloud cover must be between 0 and 100.")
+
+    if cloud_cover <= 20:
+        score = 9
+        advice = "Mostly clear sky. Excellent potential for direct golden-hour light."
+
+    elif cloud_cover <= 40:
+        score = 10
+        advice = "Some clouds may create beautiful colors and dramatic lighting."
+
+    elif cloud_cover <= 60:
+        score = 8
+        advice = "Partly cloudy conditions. Good potential for atmospheric photography."
+
+    elif cloud_cover <= 80:
+        score = 5
+        advice = "Cloudy conditions may reduce direct sunlight and golden-hour colors."
+
+    else:
+        score = 3
+        advice = "Overcast conditions. Direct golden-hour colors may be limited."
+
+    return {
+        "cloud_cover": cloud_cover,
+        "score": score,
+        "advice": advice
+    }
+
+#----------------------------------------------------------------------------
+# this function fetches recent earthquakes near a geographic location using the USGS Earthquake API
+#----------------------------------------------------------------------------
+
+def fetch_earthquakes(latitude: float, longitude: float,
+                      radius_km: float = 300,
+                      min_magnitude: float = 3):
+    """Fetch recent earthquakes near a geographic location."""
+
+    params = {
+        "format": "geojson",
+        "latitude": latitude,
+        "longitude": longitude,
+        "maxradiuskm": radius_km,
+        "minmagnitude": min_magnitude,
+        "orderby": "time"
+    }
+
+    response = requests.get(
+        USGS_EARTHQUAKE_URL,
+        params=params,
+        timeout=TIMEOUT
+    )
+
+    response.raise_for_status()
+
+    data = response.json()
+
+    features = data.get("features")
+
+    if features is None:
+        raise ValueError("Invalid earthquake API response.")
+
+    if not features:
+        raise ValueError("No earthquakes found for this location.")
+
+    earthquakes = []
+
+    for event in features:
+        properties = event.get("properties", {})
+        coordinates = event.get("geometry", {}).get("coordinates", [])
+
+        if len(coordinates) < 3:
+            continue
+
+        earthquakes.append({
+            "magnitude": properties.get("mag"),
+            "place": properties.get("place"),
+            "time": properties.get("time"),
+            "longitude": coordinates[0],
+            "latitude": coordinates[1],
+            "depth_km": coordinates[2],
+            "url": properties.get("url")
+        })
+
+    if not earthquakes:
+        raise ValueError("No usable earthquake records found.")
+
+    return earthquakes
+
 
 
 # ---------------- Part C: tools ----------------
@@ -354,3 +521,22 @@ if __name__ == "__main__":
 
     result = flood_risk(300, 100)
     print(result)   
+    print("\nGOLDEN HOUR PLANNER:")
+
+    locations = fetch_coordinates("Lahore")
+    location = locations[0]
+
+    latitude = location["latitude"]
+    longitude = location["longitude"]
+
+    sun_data = fetch_sunrise_sunset(latitude, longitude)
+    cloud_data = fetch_cloud_cover(latitude, longitude)
+
+    print("\nSUNRISE AND SUNSET:")
+    print(sun_data)
+
+    print("\nCLOUD COVER:")
+    print(cloud_data)
+
+    print("\nPHOTOGRAPHY SCORE TEST:")
+    print(shoot_score(35))
