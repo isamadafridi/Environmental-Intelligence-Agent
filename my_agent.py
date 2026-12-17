@@ -384,7 +384,8 @@ def fetch_earthquakes(latitude: float, longitude: float,
         raise ValueError("Invalid earthquake API response.")
 
     if not features:
-        raise ValueError("No earthquakes found for this location.")
+        # raise ValueError("No earthquakes found for this location.")
+        return []
 
     earthquakes = []
 
@@ -409,6 +410,31 @@ def fetch_earthquakes(latitude: float, longitude: float,
         raise ValueError("No usable earthquake records found.")
 
     return earthquakes
+
+
+def distance_km(lat1: float, lon1: float,
+                lat2: float, lon2: float):
+    """Calculate distance between two coordinates using Haversine."""
+
+    earth_radius = 6371.0
+
+    lat1 = math.radians(lat1)
+    lon1 = math.radians(lon1)
+    lat2 = math.radians(lat2)
+    lon2 = math.radians(lon2)
+
+    delta_lat = lat2 - lat1
+    delta_lon = lon2 - lon1
+
+    a = (
+        math.sin(delta_lat / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2)
+        * math.sin(delta_lon / 2) ** 2
+    )
+
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+    return round(earth_radius * c, 2)
 
 
 
@@ -540,3 +566,32 @@ if __name__ == "__main__":
 
     print("\nPHOTOGRAPHY SCORE TEST:")
     print(shoot_score(35))
+    print("\nEARTHQUAKE WATCH:")
+
+    locations = fetch_coordinates("Islamabad")
+    location = locations[0]
+
+    earthquakes = fetch_earthquakes(
+        location["latitude"],
+        location["longitude"],
+        radius_km=1000,
+        min_magnitude=2
+    )
+
+    if not earthquakes:
+        print("No earthquakes found in the selected area.")
+    else:
+        for earthquake in earthquakes[:5]:
+            distance = distance_km(
+                location["latitude"],
+                location["longitude"],
+                earthquake["latitude"],
+                earthquake["longitude"]
+            )
+
+            print({
+                "magnitude": earthquake["magnitude"],
+                "place": earthquake["place"],
+                "distance_km": distance,
+                "depth_km": earthquake["depth_km"]
+            })
