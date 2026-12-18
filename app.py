@@ -24,8 +24,8 @@ def set_background(image_path):
     .stApp {{
         background:
             linear-gradient(
-                rgba(0, 0, 0, 0.20),
-                rgba(0, 0, 0, 0.25)
+                rgba(0, 0, 0, 0.40),
+                rgba(0, 0, 0, 0.55)
             ),
             url("data:image/jpeg;base64,{encoded_image}");
 
