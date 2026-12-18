@@ -4,70 +4,40 @@ from live_llm import  groq
 from my_agent import build_agent, ask
 import os
 
+#====================================
+# page design and layout
+#====================================
 import base64
 import streamlit as st
 
-import base64
-import streamlit as st
 
 
-def set_background(image_path):
-    with open(image_path, "rb") as image_file:
+def load_css(css_file, image_path):
+    with open(image_path, "rb") as image:
         encoded_image = base64.b64encode(
-            image_file.read()
+            image.read()
         ).decode()
 
-    background_css = f"""
-    <style>
+    with open(css_file, "r", encoding="utf-8") as file:
+        css = file.read()
 
-    /* Main application background */
-    .stApp {{
-        background:
-            linear-gradient(
-                rgba(0, 0, 0, 0.40),
-                rgba(0, 0, 0, 0.55)
-            ),
-            url("data:image/jpeg;base64,{encoded_image}");
-
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-        background-attachment: fixed;
-    }}
-
-    /* Sidebar background */
-    [data-testid="stSidebar"] {{
-        background:
-            linear-gradient(
-                rgba(0, 0, 0, 0.30),
-                rgba(0, 0, 0, 0.35)
-            ),
-            url("data:image/jpeg;base64,{encoded_image}");
-
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-        background-attachment: fixed;
-    }}
-
-    /* Make sidebar content readable */
-    [data-testid="stSidebar"] * {{
-        color: white;
-    }}
-
-    </style>
-    """
+    css = css.replace(
+        "var(--forest-background)",
+        f'url("data:image/jpeg;base64,{encoded_image}")'
+    )
 
     st.markdown(
-        background_css,
+        f"<style>{css}</style>",
         unsafe_allow_html=True
     )
 
 
-# Apply background
-set_background(
+# Load application styling
+load_css(
+    "styles/main.css",
     "assets/Smart Forest Monitoring_ Connecting Nature, Data, and Technology.jpg"
 )
+
 
 
 # ==========================================
