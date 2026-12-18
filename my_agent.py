@@ -9,6 +9,7 @@ from langchain_core.tools import tool
 import os
 from dotenv import load_dotenv
 import math
+from langchain_google_genai import ChatGoogleGenerativeAI
 
 # Load environment variables from .env file
 load_dotenv()
@@ -443,55 +444,350 @@ def distance_km(lat1: float, lon1: float,
 # Every tool returns a str. API tools catch requests.RequestException, ValueError and KeyError
 # and return a string starting with "Error" - they must never crash the agent.
 
+
+#---------------------------------------------------------------
+# air quality tool: calls fetch_coordinates() and fetch_air_quality() and returns a JSON string with the latest AQI and PM2.5 values
+#---------------------------------------------------------------
 @tool
-def my_api_tool_1(query: str) -> str:  # TODO: rename + real parameters
-    """TODO"""
-    raise NotImplementedError
+def get_air_quality(city: str) -> str:
+    """Get the latest available air quality information for a city."""
+
+    try:
+        locations = fetch_coordinates(city)
+        location = locations[0]
+
+        air_quality = fetch_air_quality(
+            location["latitude"],
+            location["longitude"]
+        )
+
+        # Find the latest available AQI value
+        aqi = air_quality["us_aqi"][0]
+        pm25 = air_quality["pm2_5"][0]
+
+        return str({
+            "city": location["name"],
+            "country": location["country"],
+            "us_aqi": aqi,
+            "pm2_5": pm25,
+            "coordinates": {
+                "latitude": location["latitude"],
+                "longitude": location["longitude"]
+            }
+        })
+
+    except (requests.RequestException, ValueError, KeyError, IndexError) as e:
+        return f"Error getting air quality: {e}"
+
+
+# @tool
+# def my_api_tool_2(query: str) -> str:  # TODO: rename + real parameters
+#     """TODO"""
+#     raise NotImplementedError
+@tool
+def get_activity_advice(us_aqi: float, activity: str) -> str:
+    """Provide outdoor activity recommendations based on US AQI."""
+
+    try:
+        result = activity_advice(us_aqi, activity)
+        return str(result)
+
+    except (ValueError, TypeError, KeyError) as e:
+        return f"Error getting activity advice: {e}"
 
 
 @tool
-def my_api_tool_2(query: str) -> str:  # TODO: rename + real parameters
-    """TODO"""
-    raise NotImplementedError
+def get_earthquake_watch(
+    city: str,
+    radius_km: float = 1000,
+    min_magnitude: float = 2
+) -> str:
+    """Find recent earthquakes near a city and calculate their distances."""
+
+    try:
+        locations = fetch_coordinates(city)
+        location = locations[0]
+
+        earthquakes = fetch_earthquakes(
+            location["latitude"],
+            location["longitude"],
+            radius_km,
+            min_magnitude
+        )
+
+        if not earthquakes:
+            return f"No earthquakes found near {city}."
+
+        results = []
+
+        for earthquake in earthquakes[:5]:
+            distance = distance_km(
+                location["latitude"],
+                location["longitude"],
+                earthquake["latitude"],
+                earthquake["longitude"]
+            )
+
+            results.append({
+                "magnitude": earthquake["magnitude"],
+                "place": earthquake["place"],
+                "distance_km": distance,
+                "depth_km": earthquake["depth_km"],
+                "time": earthquake["time"],
+                "url": earthquake["url"]
+            })
+
+        return str({
+            "city": city,
+            "earthquakes": results
+        })
+
+    except (requests.RequestException, ValueError, KeyError, IndexError) as e:
+        return f"Error getting earthquake data: {e}"
+
 
 
 @tool
-def my_local_tool(value: float) -> str:  # TODO: rename + real parameters; no internet
-    """TODO"""
-    raise NotImplementedError
+def get_flood_risk(city: str) -> str:
+    """Estimate flood risk using river discharge compared with typical discharge."""
+
+    try:
+        from datetime import date
+
+        locations = fetch_coordinates(city)
+        location = locations[0]
+
+        flood_data = fetch_flood_data(
+            location["latitude"],
+            location["longitude"]
+        )
+
+        today = date.today().isoformat()
+
+        if today not in flood_data["time"]:
+            return f"Error: No flood data available for {today}."
+
+        index = flood_data["time"].index(today)
+
+        current = flood_data["river_discharge"][index]
+        typical = flood_data["river_discharge_mean"][index]
+
+        if current is None or typical is None:
+            return "Error: Missing river discharge values."
+
+        result = flood_risk(current, typical)
+
+        return str({
+            "city": city,
+            "date": today,
+            **result
+        })
+
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e:
+        return f"Error getting flood risk: {e}"
 
 
-TOOLS = [my_api_tool_1, my_api_tool_2, my_local_tool]
-API_TOOLS = ["my_api_tool_1", "my_api_tool_2"]   # TODO: names of the tools that call an API
-SAMPLE_INPUTS = {                                # TODO: one valid input for EVERY tool
-    "my_api_tool_1": {},
-    "my_api_tool_2": {},
-    "my_local_tool": {},
+
+@tool
+def get_golden_hour(city: str) -> str:
+    """Get sunrise, sunset, golden-hour timings, and cloud-cover information."""
+
+    try:
+        locations = fetch_coordinates(city)
+        location = locations[0]
+
+        latitude = location["latitude"]
+        longitude = location["longitude"]
+
+        sun_data = fetch_sunrise_sunset(latitude, longitude)
+        cloud_data = fetch_cloud_cover(latitude, longitude)
+
+        return str({
+            "city": city,
+            "date": sun_data["date"],
+            "timezone": sun_data["timezone"],
+            "sunrise": sun_data["sunrise"],
+            "sunset": sun_data["sunset"],
+            "morning_golden_hour": sun_data["morning_golden_hour"],
+            "evening_golden_hour": sun_data["evening_golden_hour"],
+            "cloud_cover_forecast": {
+                "time": cloud_data["time"],
+                "cloud_cover": cloud_data["cloud_cover"]
+            },
+            "attribution": "Sun data by Sunrise-Sunset.org"
+        })
+
+    except (requests.RequestException, ValueError, KeyError, IndexError) as e:
+        return f"Error getting golden-hour information: {e}"
+
+
+
+
+
+
+TOOLS = [
+    # names of all the tools, including local ones
+    get_air_quality,
+    get_activity_advice,
+    get_earthquake_watch,
+    get_flood_risk,
+    get_golden_hour
+]
+
+TOOLS = [
+    get_air_quality,
+    get_activity_advice,
+    get_earthquake_watch,
+    get_flood_risk,
+    get_golden_hour
+]
+
+API_TOOLS = [
+    "get_air_quality",
+    "get_earthquake_watch",
+    "get_flood_risk",
+    "get_golden_hour"
+]
+
+SAMPLE_INPUTS = {
+    "get_air_quality": {
+        "city": "Lahore"
+    },
+
+    "get_activity_advice": {
+        "us_aqi": 45,
+        "activity": "walking"
+    },
+
+    "get_earthquake_watch": {
+        "city": "Islamabad",
+        "radius_km": 500,
+        "min_magnitude": 3
+    },
+
+    "get_flood_risk": {
+        "city": "Lahore"
+    },
+
+    "get_golden_hour": {
+        "city": "Lahore"
+    }
 }
 
 
 # ---------------- Part D: the agent ----------------
 
-SYSTEM_PROMPT = """TODO: who the agent is, when to use each tool (by name),
-what order to use them in, and what to do when a tool returns an Error."""
+#--------------------------------------------------------
+#system prompt for the agent, describing its identity, tool usage, and error handling
+#--------------------------------------------------------
+
+SYSTEM_PROMPT = """
+You are an Environmental Intelligence Assistant.
+
+Your job is to help users understand environmental conditions
+using reliable external APIs and local calculation tools.
+
+You have access to the following tools:
+
+1. get_air_quality:
+   Use this to retrieve air quality information for a city,
+   including US AQI and PM2.5.
+
+2. get_activity_advice:
+   Use this to provide outdoor activity recommendations
+   based on US AQI and the requested activity.
+
+3. get_earthquake_watch:
+   Use this to find recent earthquakes near a city.
+   Include magnitude, location, depth, and distance.
+
+4. get_flood_risk:
+   Use this to estimate flood risk using river discharge
+   compared with typical discharge.
+
+5. get_golden_hour:
+   Use this to retrieve sunrise, sunset, golden-hour
+   timings, and cloud-cover forecasts.
+
+RULES:
+
+- Always use the appropriate tool when the user requests
+  current environmental information.
+- Never invent API results, measurements, or locations.
+- If a tool returns an error, explain that the data
+  could not be retrieved.
+- Clearly distinguish measured or forecast data from
+  estimates and recommendations.
+- For outdoor activity questions, retrieve air quality
+  first, then use get_activity_advice with the AQI.
+- For questions requiring multiple environmental datasets,
+  call the relevant tools.
+- Present results in clear, understandable language.
+- Mention the city and relevant date when available.
+- Never describe model-based flood estimates as official
+  flood warnings.
+- Include the attribution "Sun data by Sunrise-Sunset.org"
+  when reporting sunrise and sunset information.
+"""
 
 
 def build_agent(model):
-    """Create the LangChain tool-calling agent."""
-    raise NotImplementedError  # TODO: create_agent(model, tools=TOOLS, system_prompt=SYSTEM_PROMPT)
+    agent = create_agent(
+        model=model,
+        tools=TOOLS,
+        system_prompt=SYSTEM_PROMPT
+    )
+    return agent
 
 
+#--------------------------------------------------------
+# Ask the agent a question and return the answer and tools used
+#--------------------------------------------------------
 def ask(agent, question):
-    """Run one question. Returns (final answer text, list of tool names called in order)."""
-    raise NotImplementedError  # TODO: copy the idea from the worked example
+    response = agent.invoke({
+        "messages": [
+            {"role": "user", "content": question}
+        ]
+    })
+
+    messages = response["messages"]
+    final_message = messages[-1]
+
+    # Extract final answer
+    if isinstance(final_message.content, str):
+        answer = final_message.content
+    else:
+        answer = "\n".join(
+            block["text"]
+            for block in final_message.content
+            if isinstance(block, dict) and block.get("type") == "text"
+        )
+
+    # Extract tools used, preserving execution order
+    tools_used = []
+
+    for message in messages:
+        if hasattr(message, "tool_calls"):
+            for tool_call in message.tool_calls:
+                tools_used.append(tool_call["name"])
+
+    return answer, tools_used
+
+
 
 
 # ---------------- Part E: questions for the live run ----------------
 
 LIVE_QUESTIONS = [
-    "TODO: a simple question that needs ONE tool",
-    "TODO: a harder question that needs at least TWO tools in a row",
-    "TODO: a question that makes an API fail (a place, word or book that does not exist)",
+    # Demonstration 1: One API tool
+    "What is the current air quality in Lahore, Pakistan?",
+
+    # Demonstration 2: Two tools sequentially
+    "Is it safe to go cycling outdoors in Lahore, Pakistan today? "
+    "Check the air quality and then provide activity-specific advice.",
+
+    # Demonstration 3: API failure handling
+    "What is the air quality in Narnia12345?"
 ]
 
 # if __name__ == "__main__":
@@ -506,92 +802,53 @@ LIVE_QUESTIONS = [
 #         print("Error:", e)
 
 #testing the functions
+# if __name__ == "__main__":
+
+#     model = ChatGoogleGenerativeAI(
+#         model=GEMINI_MODEL,
+#         google_api_key=GOOGLE_API_KEY,
+#         temperature=0
+#     )
+
+#     agent = build_agent(model)
+
+#     question = "Is it safe to go cycling in Lahore today?"
+
+#     result = ask(agent, question)
+
+#     print("\nUSER QUESTION:")
+#     print(question)
+
+#     print("\nAGENT ANSWER:")
+#     print(result["answer"])
+
+#     print("\nTOOLS USED:")
+#     print(result["tools_used"])
 if __name__ == "__main__":
 
-    locations = fetch_coordinates("lahore")
-
-    location = locations[0]
-
-    print("\nLOCATION:")
-    print(location)
-
-    air_quality = fetch_air_quality(
-        location["latitude"],
-        location["longitude"]
+    model = ChatGoogleGenerativeAI(
+        model=GEMINI_MODEL,
+        google_api_key=GOOGLE_API_KEY
     )
 
-    print("\nAIR QUALITY:")
-    print(air_quality)
+    agent = build_agent(model)
 
-    print("\nACTIVITY ADVICE:")
+    questions = [
+        "Show me recent earthquake activity near Islamabad.",
+        "What is the estimated river flood risk in Lahore today?",
+        "What are today's sunrise, sunset and golden-hour timings in Lahore?"
+    ]
 
-    result = activity_advice(92, "cycling")
-    print(result)
+    for question in questions:
 
-    result = activity_advice(155, "running")
-    print(result)
+        print("\n" + "=" * 60)
+        print("USER QUESTION:")
+        print(question)
 
-    print("\nFLOOD DATA:")
+        result = ask(agent, question)
 
-    locations = fetch_coordinates("Lahore")
-    location = locations[0]
+        print("\nAGENT ANSWER:")
+        print(result["answer"])
 
-    flood = fetch_flood_data(
-        location["latitude"],
-        location["longitude"]
-    )
-
-    print(flood)
-
-    print("\nFLOOD RISK:")
-
-    result = flood_risk(300, 100)
-    print(result)   
-    print("\nGOLDEN HOUR PLANNER:")
-
-    locations = fetch_coordinates("Lahore")
-    location = locations[0]
-
-    latitude = location["latitude"]
-    longitude = location["longitude"]
-
-    sun_data = fetch_sunrise_sunset(latitude, longitude)
-    cloud_data = fetch_cloud_cover(latitude, longitude)
-
-    print("\nSUNRISE AND SUNSET:")
-    print(sun_data)
-
-    print("\nCLOUD COVER:")
-    print(cloud_data)
-
-    print("\nPHOTOGRAPHY SCORE TEST:")
-    print(shoot_score(35))
-    print("\nEARTHQUAKE WATCH:")
-
-    locations = fetch_coordinates("Islamabad")
-    location = locations[0]
-
-    earthquakes = fetch_earthquakes(
-        location["latitude"],
-        location["longitude"],
-        radius_km=1000,
-        min_magnitude=2
-    )
-
-    if not earthquakes:
-        print("No earthquakes found in the selected area.")
-    else:
-        for earthquake in earthquakes[:5]:
-            distance = distance_km(
-                location["latitude"],
-                location["longitude"],
-                earthquake["latitude"],
-                earthquake["longitude"]
-            )
-
-            print({
-                "magnitude": earthquake["magnitude"],
-                "place": earthquake["place"],
-                "distance_km": distance,
-                "depth_km": earthquake["depth_km"]
-            })
+        print("\nTOOLS USED:")
+        print(result["tools_used"])

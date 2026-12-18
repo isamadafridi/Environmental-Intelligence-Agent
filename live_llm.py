@@ -5,5 +5,5 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 def gemini(model="gemini-2.5-flash"):
     return ChatGoogleGenerativeAI(
         model=model, 
-        temperature=0
+        # temperature=0
         )

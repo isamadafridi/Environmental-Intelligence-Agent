@@ -1,35 +1,57 @@
-"""YOUR tests for YOUR scenario (at least 3). Look at worked_example/test_trip_agent.py first.
 
-Rules: no real internet. Use monkeypatch to replace requests.get with a fake that returns
-JSON shaped exactly like the real API reply (open the API URL in your browser to copy it).
-"""
-import requests
+import pytest
 
-import my_agent
+from my_agent import fetch_coordinates, activity_advice
 
 
 class FakeResponse:
-    def __init__(self, data, status=200):
-        self.data, self.status = data, status
+    def __init__(self, data):
+        self.data = data
+
+    def raise_for_status(self):
+        pass
 
     def json(self):
         return self.data
 
-    def raise_for_status(self):
-        if self.status >= 400:
-            raise requests.HTTPError(f"HTTP {self.status}")
+
+def test_fetch_coordinates_parses_reply(monkeypatch):
+    def fake_get(url, params, timeout):
+        return FakeResponse({
+            "results": [
+                {
+                    "name": "Lahore",
+                    "latitude": 31.558,
+                    "longitude": 74.35071,
+                    "country": "Pakistan",
+                    "admin1": "Punjab"
+                }
+            ]
+        })
+
+    monkeypatch.setattr("my_agent.requests.get", fake_get)
+
+    result = fetch_coordinates("Lahore")
+
+    assert len(result) == 1
+    assert result[0]["name"] == "Lahore"
+    assert result[0]["country"] == "Pakistan"
 
 
-def test_first_api_parses_reply(monkeypatch):
-    # TODO: fake_get returns FakeResponse({...real-looking JSON...}); check fetch_first_api's result
-    raise NotImplementedError
+def test_fetch_coordinates_no_results(monkeypatch):
+    def fake_get(url, params, timeout):
+        return FakeResponse({"results": []})
+
+    monkeypatch.setattr("my_agent.requests.get", fake_get)
+
+    with pytest.raises(ValueError):
+        fetch_coordinates("UnknownCity123")
 
 
-def test_first_api_bad_input(monkeypatch):
-    # TODO: fake an "empty / not found" reply and check that ValueError is raised
-    raise NotImplementedError
+def test_local_activity_advice():
+    result = activity_advice(45, "walking")
 
-
-def test_local_tool(monkeypatch):
-    # TODO: check your local tool gives the right answer for a case you worked out by hand
-    raise NotImplementedError
+    assert result["category"] == "Good"
+    assert result["aqi"] == 45
+    assert result["activity"] == "walking"
+    assert "advice" in result
