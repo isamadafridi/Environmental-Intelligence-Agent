@@ -1,9 +1,13 @@
-"""The real model for Part E. pip install langchain-google-genai and set GOOGLE_API_KEY."""
-from langchain_google_genai import ChatGoogleGenerativeAI
+
+import os
+from langchain_groq import ChatGroq
 
 
-def gemini(model="gemini-2.5-flash"):
-    return ChatGoogleGenerativeAI(
-        model=model, 
-        # temperature=0
-        )
+def groq(model=None):
+    return ChatGroq(
+        model=model or os.getenv(
+            "GROQ_MODEL",
+            "openai/gpt-oss-20b"
+        ),
+        temperature=0,
+    )
