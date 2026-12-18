@@ -4,6 +4,71 @@ from live_llm import  groq
 from my_agent import build_agent, ask
 import os
 
+import base64
+import streamlit as st
+
+import base64
+import streamlit as st
+
+
+def set_background(image_path):
+    with open(image_path, "rb") as image_file:
+        encoded_image = base64.b64encode(
+            image_file.read()
+        ).decode()
+
+    background_css = f"""
+    <style>
+
+    /* Main application background */
+    .stApp {{
+        background:
+            linear-gradient(
+                rgba(0, 0, 0, 0.20),
+                rgba(0, 0, 0, 0.25)
+            ),
+            url("data:image/jpeg;base64,{encoded_image}");
+
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+    }}
+
+    /* Sidebar background */
+    [data-testid="stSidebar"] {{
+        background:
+            linear-gradient(
+                rgba(0, 0, 0, 0.30),
+                rgba(0, 0, 0, 0.35)
+            ),
+            url("data:image/jpeg;base64,{encoded_image}");
+
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+    }}
+
+    /* Make sidebar content readable */
+    [data-testid="stSidebar"] * {{
+        color: white;
+    }}
+
+    </style>
+    """
+
+    st.markdown(
+        background_css,
+        unsafe_allow_html=True
+    )
+
+
+# Apply background
+set_background(
+    "assets/Smart Forest Monitoring_ Connecting Nature, Data, and Technology.jpg"
+)
+
 
 # ==========================================
 # 1. STREAMLIT PAGE CONFIGURATION
@@ -14,6 +79,29 @@ st.set_page_config(
     page_icon="🌍",
     layout="wide"
 )
+st.markdown(
+    """
+    **Developed by Abdul Samad Afridi**
+
+    An AI-powered environmental assistant for air quality,
+    earthquake monitoring, flood risk, and golden-hour planning.
+    """
+)
+
+with st.sidebar:
+    st.header("🌍 Environmental Agent")
+
+    st.write("Developed by")
+    st.markdown("**Abdul Samad Afridi**")
+
+    st.divider()
+
+    st.metric(
+        "Questions used",
+        f"{st.session_state.get('question_count', 0)}/3"
+    )
+
+    st.caption("Learning & Testing Edition")
 
 
 # ==========================================
@@ -77,6 +165,11 @@ def initialize_agent(model_name):
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
+if "question_count" not in st.session_state:
+    st.session_state.question_count = 0
+
+MAX_QUESTIONS = 3
+
 
 # Display previous messages
 
@@ -98,9 +191,18 @@ for message in st.session_state.messages:
 # 6. USER INPUT
 # ==========================================
 
-question = st.chat_input(
-    "Ask an environmental question..."
-)
+remaining = MAX_QUESTIONS - st.session_state.question_count
+
+if remaining > 0:
+    question = st.chat_input(
+        f"Ask your question... ({remaining} remaining)"
+    )
+else:
+    question = None
+    st.warning(
+        "You have reached the limit of 3 questions. "
+        "This application is currently in learning and testing mode."
+    )
 
 
 # ==========================================
@@ -110,6 +212,11 @@ question = st.chat_input(
 if question:
 
     # Display user message
+    if st.session_state.question_count >= MAX_QUESTIONS:
+        st.warning("Question limit reached.")
+        st.stop()
+
+    st.session_state.question_count += 1
 
     st.session_state.messages.append({
         "role": "user",
