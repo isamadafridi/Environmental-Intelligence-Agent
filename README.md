@@ -1,10 +1,13 @@
 # 🌍 Environmental Intelligence Agent
 
-An AI-powered Environmental Intelligence Agent built using **Python, LangChain, and Google Gemini 2.5 Flash**.
+An AI-powered Environmental Intelligence Agent built using **Python, LangChain, Groq, and Streamlit**.
 
 The agent uses LLM-based tool calling to retrieve environmental information from public APIs and performs deterministic calculations using local Python functions.
 
 It can answer questions about air quality, outdoor activity safety, earthquake activity, estimated river flood risk, and golden-hour photography timings for different cities.
+
+**Developed by Abdul Samad Afridi**  
+**AI Engineering Training Project**
 
 ---
 
@@ -12,17 +15,25 @@ It can answer questions about air quality, outdoor activity safety, earthquake a
 
 The Environmental Intelligence Agent demonstrates how Large Language Models (LLMs), external APIs, and Python functions can work together to build an intelligent, tool-calling AI system.
 
-Users can ask environmental questions in natural language. Gemini determines which tools are required, LangChain executes those tools, and the LLM uses their results to generate a response.
+Users can ask environmental questions in natural language. Groq determines which tools are required, LangChain executes those tools, and the LLM uses their results to generate a response.
+
+The project includes an interactive Streamlit interface for submitting questions, viewing responses, and inspecting executed tools.
 
 ### Key Features
 
 - Natural-language environmental queries.
-- LLM-based tool selection using Gemini.
+- LLM-based tool selection using Groq.
 - Integration with public environmental APIs.
 - Sequential execution of multiple tools.
 - Deterministic calculations using Python.
 - API error handling.
 - Offline automated testing using Pytest and a fake LLM.
+- Interactive Streamlit chat interface.
+- Conversation history during the active session.
+- Display of tools executed by the agent.
+- Custom forest-monitoring background image.
+- Separate CSS file for interface styling.
+- Maximum of three questions per Streamlit session for learning and testing.
 
 ### Example Questions
 
@@ -40,14 +51,17 @@ Users can ask environmental questions in natural language. Gemini determines whi
 |---|---|
 | Python 3.10+ | Application development |
 | LangChain | Agent creation and tool execution |
-| LangChain Google GenAI | Gemini integration |
-| Google Gemini 2.5 Flash | LLM and tool selection |
+| LangChain Groq | Groq LLM integration |
+| Groq | LLM and tool selection |
+| OpenAI GPT-OSS 20B | Configured Groq model |
+| Streamlit | Interactive web interface |
 | Requests | HTTP API communication |
 | Python Dotenv | Environment configuration |
 | Open-Meteo APIs | Geocoding, air quality, flood, and weather data |
 | USGS Earthquake API | Earthquake information |
 | Sunrise-Sunset API | Sunrise, sunset, and golden-hour information |
 | Pytest | Automated testing |
+| CSS | Custom application styling |
 
 ---
 
@@ -87,42 +101,49 @@ The earthquake distance calculation also uses a local Python implementation of t
 The application follows a tool-calling agent architecture.
 
 ```text
-              User Question
-                    |
-                    v
-              Gemini LLM
-                    |
-                    v
-          Tool Selection / Reasoning
-                    |
-          +---------+---------+
-          |                   |
-          v                   v
-     API Tools           Local Tools
-          |                   |
-          v                   v
-   External APIs       Python Functions
-          |                   |
-          +---------+---------+
-                    |
-                    v
-              Tool Results
-                    |
-                    v
-                Gemini
-                    |
-                    v
-              Final Answer
+                User Question
+                     |
+                     v
+                Streamlit UI
+                     |
+                     v
+                  Groq LLM
+                     |
+                     v
+           Tool Selection / Reasoning
+                     |
+           +---------+---------+
+           |                   |
+           v                   v
+        API Tools          Local Tools
+           |                   |
+           v                   v
+     External APIs       Python Functions
+           |                   |
+           +---------+---------+
+                     |
+                     v
+                Tool Results
+                     |
+                     v
+                  Groq LLM
+                     |
+                     v
+                 Final Answer
+                     |
+                     v
+                Streamlit UI
 ```
 
 ### Execution Flow
 
-1. The user submits a natural-language question.
-2. Gemini analyzes the question and selects the required tool or tools.
+1. The user submits a natural-language question through Streamlit.
+2. Groq analyzes the question and selects the required tool or tools.
 3. LangChain executes the selected tools.
 4. Tools return their results to the agent.
-5. If necessary, Gemini requests another tool.
-6. Gemini generates the final response using the available results.
+5. If necessary, the LLM requests another tool.
+6. The LLM generates the final response using the available results.
+7. Streamlit displays the answer and the tools executed.
 
 The agent supports sequential tool execution when a question requires multiple operations.
 
@@ -137,7 +158,7 @@ For example, an outdoor cycling safety question can require:
 
 All environmental data APIs used in this project are publicly accessible and do not require API keys.
 
-Only Google Gemini requires an API key.
+Only Groq requires an API key.
 
 ### 5.1 Open-Meteo Geocoding API
 
@@ -329,11 +350,11 @@ Create a file named `.env` in the project root directory.
 
 ```env
 # =================================
-# GEMINI CONFIGURATION
+# GROQ CONFIGURATION
 # =================================
 
-GOOGLE_API_KEY=your_google_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-20b
 
 
 # =================================
@@ -364,8 +385,8 @@ TIMEOUT=10
 
 | Variable | Description |
 |---|---|
-| `GOOGLE_API_KEY` | API key required to access Google Gemini. |
-| `GEMINI_MODEL` | Gemini model name used by the application. |
+| `GROQ_API_KEY` | API key required to access Groq. |
+| `GROQ_MODEL` | Groq model used by the application. |
 | `OPEN_METEO_GEOCODING_URL` | Open-Meteo Geocoding endpoint. |
 | `OPEN_METEO_AIR_QUALITY_URL` | Open-Meteo Air Quality endpoint. |
 | `OPEN_METEO_FLOOD_URL` | Open-Meteo Flood endpoint. |
@@ -376,15 +397,15 @@ TIMEOUT=10
 
 ### Important Configuration Notes
 
-- Only Google Gemini requires an API key.
+- Groq requires an API key.
 - Open-Meteo, USGS, and Sunrise-Sunset endpoints are used without API keys.
 - Store the actual API key only in your local `.env` file.
 - Query parameters are generated dynamically by the Python application.
 - The `.env` file must not be committed to GitHub.
 
-Get a Gemini API key:
+Get a Groq API key:
 
-https://aistudio.google.com/apikey
+https://console.groq.com/keys
 
 ---
 
@@ -393,18 +414,36 @@ https://aistudio.google.com/apikey
 ```text
 Environmental_Intelligence_Agent/
 │
+├── assets/
+│   └── Smart Forest Monitoring_ Connecting Nature, Data, and Technology.jpg
+│       └── Application background image.
+│
+├── styles/
+│   └── main.css
+│       └── Custom Streamlit styling.
+│
+├── app.py
+│   └── Streamlit user interface, session management,
+│       background loading, and agent interaction.
+│
 ├── my_agent.py
 │   └── API functions, Python tools, system prompt,
 │       agent creation, and ask() function.
 │
 ├── run_live.py
-│   └── Runs the agent using the real Gemini model.
+│   └── Runs the agent using the real LLM.
 │
 ├── live_llm.py
-│   └── Gemini model configuration.
+│   └── Groq model configuration.
 │
 ├── check_env.py
 │   └── Checks environment configuration.
+│
+├── test_groq.py
+│   └── Optional Groq connection test.
+│
+├── test_groq_agent.py
+│   └── Optional live agent and tool-calling test.
 │
 ├── test_my_agent.py
 │   └── Custom offline tests using monkeypatch.
@@ -433,11 +472,14 @@ Environmental_Intelligence_Agent/
 ├── .env
 │   └── Private environment configuration.
 │
-└── .gitignore
-    └── Excludes environment files and generated caches.
+├── .gitignore
+│   └── Excludes environment files and generated caches.
+│
+└── .streamlit/
+    └── secrets.toml (optional local Streamlit secrets)
 ```
 
-The `.env` file is created locally and should not be included in the Git repository or shared submission ZIP.
+The `.env` and `.streamlit/secrets.toml` files are private configuration files. They should not be committed to GitHub.
 
 ---
 
@@ -447,7 +489,7 @@ The `.env` file is created locally and should not be included in the Git reposit
 
 - Python 3.10 or newer.
 - Internet connection.
-- Google Gemini API key.
+- Groq API key.
 
 ### Step 1: Clone the Repository
 
@@ -491,6 +533,8 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
+The project uses LangChain Groq and Streamlit in addition to the original backend dependencies.
+
 ### Step 5: Configure Environment Variables
 
 Create `.env` in the project root and add the configuration from Section 6.
@@ -498,10 +542,10 @@ Create `.env` in the project root and add the configuration from Section 6.
 Replace:
 
 ```env
-GOOGLE_API_KEY=your_google_gemini_api_key
+GROQ_API_KEY=your_groq_api_key
 ```
 
-with your actual Gemini API key.
+with your actual Groq API key.
 
 ### Step 6: Verify Configuration
 
@@ -513,11 +557,52 @@ python check_env.py
 
 This checks whether the environment configuration can be loaded.
 
+### Step 7: Verify Groq Connection
+
+If `test_groq.py` is present, run:
+
+```powershell
+python test_groq.py
+```
+
+This checks basic model connectivity.
+
+For a live agent and tool-calling test, run:
+
+```powershell
+python test_groq_agent.py
+```
+
+This verifies whether the model can interact with the LangChain agent and its tools.
+
 ---
 
-## 9. Running the Agent
+## 9. Running the Application
 
-To run the live Environmental Intelligence Agent:
+### Option 1: Run the Streamlit Web Interface
+
+Start the application using:
+
+```powershell
+streamlit run app.py
+```
+
+Streamlit will open the application in your browser.
+
+The interface provides:
+
+- Environmental Intelligence Agent title.
+- Developer credit: Abdul Samad Afridi.
+- Interactive chat input.
+- Assistant and user messages.
+- Display of executed tools.
+- Forest-monitoring background image.
+- Custom sidebar styling.
+- Three-question session limit.
+
+### Option 2: Run the Agent from the Terminal
+
+To run the command-line version:
 
 ```powershell
 python run_live.py
@@ -526,50 +611,139 @@ python run_live.py
 The application will:
 
 1. Load environment variables.
-2. Initialize the Gemini model.
+2. Initialize the Groq model.
 3. Create the LangChain agent.
 4. Submit predefined questions.
-5. Allow Gemini to select appropriate tools.
+5. Allow the LLM to select appropriate tools.
 6. Execute API and local Python tools.
-7. Display tool calls, tool results, and final answers.
-
-### Example Interaction
-
-Question:
-
-```text
-Is it safe to go cycling outdoors in Lahore today?
-```
-
-Expected execution flow:
-
-```text
-User Question
-     |
-     v
-Gemini LLM
-     |
-     v
-get_air_quality
-     |
-     v
-AQI and PM2.5 Results
-     |
-     v
-get_activity_advice
-     |
-     v
-Activity-Specific Recommendation
-     |
-     v
-Final Answer
-```
-
-Actual results depend on the API response and available forecast data.
+7. Display tool calls and final answers.
 
 ---
 
-## 10. Running Automated Tests
+## 10. Streamlit Interface and Features
+
+### 10.1 Custom Background
+
+The application uses a forest-monitoring image as the background.
+
+Image location:
+
+```text
+assets/Smart Forest Monitoring_ Connecting Nature, Data, and Technology.jpg
+```
+
+The background is applied to both the main application and sidebar using CSS.
+
+### 10.2 External CSS
+
+The application styling is maintained separately from Python code.
+
+CSS file:
+
+```text
+styles/main.css
+```
+
+The `app.py` file loads this CSS and applies the background image.
+
+This separation makes the interface easier to maintain and customize.
+
+### 10.3 Three-Question Limit
+
+For learning and testing purposes, the application allows a maximum of three questions per active Streamlit session.
+
+The interface tracks:
+
+- Questions submitted.
+- Questions remaining.
+- Whether the session limit has been reached.
+
+After three questions, the chat input is disabled or hidden according to the application implementation.
+
+**Important:** This is a session-based limit, not a permanent per-user quota. Starting a new session or refreshing in a way that creates a new session can reset the counter.
+
+### 10.4 Conversation History
+
+The application uses Streamlit session state to maintain conversation messages during the active session.
+
+This allows users to see their previous questions and answers without losing the visible conversation after normal Streamlit reruns.
+
+### 10.5 Executed Tools
+
+The application displays which tools were called by the agent.
+
+This is useful for understanding whether the LLM:
+
+- Selected the correct tool.
+- Called multiple tools when necessary.
+- Used tool results to generate its response.
+
+---
+
+## 11. Testing Questions
+
+Use these questions to test the main capabilities of the Environmental Intelligence Agent.
+
+### Test 1: Air Quality Monitoring
+
+```text
+What is the current air quality in Lahore, Pakistan?
+Include AQI, PM2.5, pollution category, and health implications.
+```
+
+Expected tool:
+
+```text
+get_air_quality
+```
+
+### Test 2: Earthquake Monitoring
+
+```text
+Show me recent earthquake activity near Islamabad, Pakistan.
+Include earthquake magnitude, location, depth, and distance.
+```
+
+Expected tool:
+
+```text
+get_earthquake_watch
+```
+
+### Test 3: Flood Risk Assessment
+
+```text
+What is the estimated river flood risk near Lahore, Pakistan?
+Explain the current river discharge compared with its historical average.
+```
+
+Expected tool:
+
+```text
+get_flood_risk
+```
+
+### Bonus Test: Outdoor Activity Advice
+
+After resetting the question counter, try:
+
+```text
+Is it safe to go cycling outdoors in Lahore today?
+Check air quality and provide activity-specific health advice.
+```
+
+Expected tools:
+
+```text
+get_air_quality
+get_activity_advice
+```
+
+**Testing tip:** Check the executed-tools section after each question. This helps verify that the LLM actually called the Python tools instead of simply generating an answer.
+
+---
+
+## 12. Running Automated Tests
 
 The project includes offline automated tests.
 
@@ -600,7 +774,7 @@ The tests verify:
 - Sequential tool calling.
 - Custom tests using monkeypatch.
 
-### Latest Test Result
+### Previously Recorded Test Result
 
 ```text
 ........... [100%]
@@ -608,11 +782,68 @@ The tests verify:
 11 passed
 ```
 
-The tests use a fake LLM and mocked HTTP responses, so they do not require a live Gemini request or internet access.
+The tests use a fake LLM and mocked HTTP responses, so they do not require a live Groq request or internet access.
+
+Run the tests again after making changes to verify the current project state.
 
 ---
 
-## 11. Error Handling
+## 13. Streamlit Deployment
+
+The application can be deployed using Streamlit Community Cloud.
+
+### Step 1: Push the Project to GitHub
+
+Make sure the repository contains:
+
+- `app.py`
+- `my_agent.py`
+- `live_llm.py`
+- `styles/main.css`
+- `assets/`
+- `requirements.txt`
+- Other required project files.
+
+Do not upload `.env` or API keys.
+
+### Step 2: Open Streamlit Community Cloud
+
+https://share.streamlit.io/
+
+Sign in using your GitHub account and create a new application.
+
+Select:
+
+- GitHub repository.
+- Branch.
+- Main application file: `app.py`.
+
+### Step 3: Configure Secrets
+
+In the Streamlit application settings, add the following secrets:
+
+```toml
+GROQ_API_KEY = "your_actual_groq_api_key"
+GROQ_MODEL = "openai/gpt-oss-20b"
+```
+
+The application must read these values from Streamlit secrets or environment variables.
+
+### Step 4: Deploy
+
+Deploy the application and wait for the build to complete.
+
+**Important deployment checks:**
+
+- Ensure `requirements.txt` includes all required dependencies.
+- Ensure the `assets` folder is committed to GitHub.
+- Ensure `styles/main.css` is committed.
+- Configure the Groq API key in Streamlit secrets.
+- Never commit `.env` or `secrets.toml`.
+
+---
+
+## 14. Error Handling
 
 The application includes error handling for common API problems, including:
 
@@ -629,7 +860,7 @@ The LLM receives these errors and can provide a user-friendly explanation.
 
 ---
 
-## 12. Important Limitations
+## 15. Important Limitations
 
 1. **Air Quality:** The current implementation selects the first returned hourly value. It should be aligned with the current local timestamp before being treated as a real-time observation.
 
@@ -641,11 +872,13 @@ The LLM receives these errors and can provide a user-friendly explanation.
 
 5. **External APIs:** API availability, response formats, and data freshness depend on third-party services.
 
-6. **LLM Responses:** Gemini may interpret tool results incorrectly. Important numerical values and recommendations should be checked against the returned tool data.
+6. **LLM Responses:** The LLM may interpret tool results incorrectly. Important numerical values and recommendations should be checked against the returned tool data.
+
+7. **Question Limit:** The three-question limit is session-based and is not an account-level usage restriction.
 
 ---
 
-## 13. Security and Git Configuration
+## 16. Security and Git Configuration
 
 The `.gitignore` file should contain:
 
@@ -655,12 +888,14 @@ venv/
 __pycache__/
 .pytest_cache/
 *.pyc
+.streamlit/secrets.toml
 ```
 
 Do not upload:
 
 - `.env`
-- Google Gemini API keys.
+- `.streamlit/secrets.toml`
+- Groq API keys.
 - Virtual environment folders.
 - Python cache files.
 
@@ -679,7 +914,7 @@ If a real API key was previously pushed to GitHub, rotate or revoke that key.
 
 ---
 
-## 14. Future Improvements
+## 17. Future Improvements
 
 Potential improvements include:
 
@@ -689,11 +924,13 @@ Potential improvements include:
 - Integrating official local weather and flood warnings.
 - Adding historical environmental trend analysis.
 - Improving tool validation and response schemas.
-- Building a web interface for interactive environmental queries.
+- Adding user authentication and persistent question limits.
+- Improving the Streamlit dashboard with environmental visualizations.
+- Adding interactive maps for environmental monitoring.
 
 ---
 
-## 15. Conclusion
+## 18. Conclusion
 
 The Environmental Intelligence Agent demonstrates how Large Language Models, LangChain tool calling, public APIs, and deterministic Python functions can work together to build an intelligent environmental information system.
 
@@ -705,5 +942,7 @@ The project explores practical agentic AI concepts, including:
 - Deterministic Python functions.
 - Error handling.
 - Offline automated testing.
+- Interactive AI application development using Streamlit.
 
-**Built as part of AI Engineering Training.**
+**Developed by Abdul Samad Afridi**  
+**AI Engineering Training Project**
